@@ -1,5 +1,11 @@
 # Individual Contribution Log
 
 | Date | Member | Task | Evidence (Commit/PR link) |
-|---|---|---|---|
-| | | | |
+| 2026-12-11 | Farida Hany | Repo creation and README | [fb8f8b0](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/fb8f8b0), [73fdaac](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/73fdaac) |
+| 2026-12-14 | Farida Hany | Folder structure, test plan and templates | [60244a1](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/60244a1) |
+| 2026-12-18 | Farida Hany | Test plan T0-T8 and API smoke test | [5e3b6db](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/5e3b6db) |
+| 2026-12-18 | Abdelrahman Ahmed (BeDo775) | MVP backend (Node.js) and frontend (React) | [e3cac9b](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/e3cac9b) |
+| 2026-12-18 | Abdelrahman Ahmed (BeDo775) | docker-compose.yml | [6b0aeb8](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/6b0aeb8) |
+| 2026-12-18 | Abdelrahman Ahmed (BeDo775) | .dockerignore | [a73a498](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/a73a498) |
+| 2026-12-18 | Abdelrahman Ahmed (BeDo775) | .env.example update | [c8b847a](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/c8b847a) |
+| 2026-12-18 | Abdelrahman Ahmed (BeDo775) | Architecture diagram and frozen API contracts | [0e1435c](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/0e1435c) |

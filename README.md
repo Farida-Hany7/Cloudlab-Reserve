@@ -13,7 +13,7 @@ Single EC2 instance (t3.micro) in a custom VPC (10.0.0.0/16) running Docker Comp
 a separate 20 GB gp3 EBS volume for DB data, a private S3 bucket (Block Public Access + Versioning) for manuals,
 and LabInstanceProfile (LabRole) for IAM access without hard-coded credentials.
 
-(Architecture diagram: docs/architecture/)
+![Architecture](docs/architecture/architecture.png)
 
 ## Team
 | Name | ID | Role |
@@ -26,11 +26,12 @@ and LabInstanceProfile (LabRole) for IAM access without hard-coded credentials.
 | Farida Hany Mohamed | 22100342 | QA Testing & Documentation |
 
 ## Repository Structure
-- app/ - backend API and lightweight UI
-- docker/ - Dockerfile, compose.yaml
+- app/backend - Node.js/Express API
+- app/frontend - React (Vite) app served by Nginx
+- docker-compose.yml - App + DB + frontend stack
 - infra/ - VPC, EC2, Security Group documentation
 - scripts/ - AWS CLI commands and reusable automation script
-- tests/ - test plan (T1-T8) and API smoke test
+- tests/ - test plan (T0-T8) and API smoke test
 - docs/ - architecture, evidence, report templates
 
 ## Quick Start
