@@ -1,0 +1,40 @@
+== CloudLab Reserve smoke test ==
+Target: http://localhost:3000
+
+-- Health & catalogue --
+PASS: GET /api/health
+PASS: Health reports DB connected
+PASS: GET /api/equipment
+
+-- Equipment administration (Lab Engineer) --
+PASS: Create equipment
+PASS: Create equipment without name rejected
+PASS: Mark equipment Under Maintenance
+PASS: Status updated
+PASS: Update unknown equipment returns 404
+
+-- Workflow A: discover & request --
+PASS: Create reservation
+PASS: New reservation is Pending Approval
+PASS: Overlapping booking rejected (conflict)
+PASS: Booking equipment Under Maintenance rejected
+PASS: End before start rejected
+PASS: Missing fields rejected
+
+-- Workflow B: review --
+PASS: Approve reservation
+PASS: Status is Approved
+PASS: Approving twice is rejected
+PASS: Cancel approved reservation
+PASS: Create second reservation
+PASS: Reject reservation
+PASS: GET /api/reservations
+
+-- Audit log --
+PASS: GET /api/audit-logs
+PASS: Audit event RESERVATION_CREATED recorded
+
+-- S3 tests skipped (RUN_S3=0) --
+
+================================
+Passed: 23   Failed: 0
