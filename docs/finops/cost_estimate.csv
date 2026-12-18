@@ -1,0 +1,11 @@
+Service,Unit,Unit Rate USD,Milestone B Quantity 40h,Milestone B USD,Milestone C Quantity 40h,Milestone C USD 40h,Milestone C Quantity 730h,Milestone C USD 730h,Assumption
+EC2 t3.micro,hours,0.0104,40,0.416,40,0.416,730,7.592,Linux On-Demand us-east-1
+Public IPv4,hours,0.005,40,0.200,40,0.200,730,3.650,One active IP
+Root EBS gp3,GiB-month,0.08,8,0.640,8,0.640,8,0.640,Assumed root size
+DB EBS gp3,GiB-month,0.08,0,0,20,1.600,20,1.600,README target
+EBS Standard snapshot,GB-month,0.05,0,0,5,0.250,5,0.250,Assumed billable snapshot size
+S3 Standard,GB-month,0.023,1,0.023,1,0.023,1,0.023,Including retained versions
+S3 PUT LIST,1000 requests,0.005,1,0.005,1,0.005,1,0.005,Assumed
+S3 GET,1000 requests,0.0004,5,0.002,5,0.002,5,0.002,Assumed
+Internet egress,GB,0,0,0,0,0,0,0,Within remaining aggregate free allowance
+TOTAL USD,,,,1.286,,3.136,,13.762,Estimate not actual bill
