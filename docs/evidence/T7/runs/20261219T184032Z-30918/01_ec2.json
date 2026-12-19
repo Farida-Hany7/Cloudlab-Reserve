@@ -1,0 +1,9 @@
+[
+    {
+        "InstanceId": "i-0bd8c68375d410960",
+        "Type": "t2.micro",
+        "State": "running",
+        "AZ": "us-east-1a",
+        "RootDevice": "/dev/xvda"
+    }
+]

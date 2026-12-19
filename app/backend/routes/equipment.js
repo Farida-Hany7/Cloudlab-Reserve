@@ -84,9 +84,9 @@ router.post('/api/equipment/:id/manual', upload.single('manual'), async (req, re
   }
   try {
     const ext = req.file.mimetype === 'application/pdf' ? 'pdf' : req.file.mimetype.split('/')[1];
-    const key = `manuals/equipment-${id}-${crypto.randomUUID()}.${ext}`;
+    const key = `manuals/equipment-${req.params.id}-${crypto.randomUUID()}.${ext}`;
     await s3Service.uploadManual(key, req.file.buffer, req.file.mimetype);
-    const { rows } = await pool.query('UPDATE equipment SET s3_manual_key = $1 WHERE id = $2 RETURNING name', [key, id]);
+    const { rows } = await pool.query('UPDATE equipment SET s3_manual_key = $1 WHERE id = $2 RETURNING name', [key, req.params.id]);
     if (rows.length === 0) return res.status(404).json({ error: 'Equipment not found' });
     await writeAudit('MANUAL_UPLOADED', `Manual "${req.file.originalname}" uploaded for "${rows[0].name}"`, req.get('X-User-Role') || 'Lab Engineer');
     res.json({ s3_manual_key: key });

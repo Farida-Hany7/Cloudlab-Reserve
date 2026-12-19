@@ -1,0 +1,15 @@
+CloudLab Reserve | T7 AWS inventory
+UTC: 20261219T184032Z
+Region: us-east-1
+Instance: i-0bd8c68375d410960
+Bucket: cloudlab-reserve-manuals-036136800740
+
+[01_ec2] 2026-12-19T18:40:32Z
+PASS: requested EC2 instance found.
+
+[02_ebs] 2026-12-19T18:40:33Z
+PASS: attached EBS volume inventory captured.
+
+[03_s3] 2026-12-19T18:40:33Z
+PASS: S3 bucket versioning response captured.
+RESULT: T7 PASS (3 read-only AWS operations completed).

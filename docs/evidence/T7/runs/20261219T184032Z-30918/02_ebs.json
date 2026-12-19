@@ -1,0 +1,18 @@
+[
+    {
+        "VolumeId": "vol-0391ba9b83b9ee1b6",
+        "SizeGiB": 20,
+        "Type": "gp3",
+        "State": "in-use",
+        "Device": "/dev/sdf",
+        "DeleteOnTermination": false
+    },
+    {
+        "VolumeId": "vol-0d560c8c11a93df95",
+        "SizeGiB": 8,
+        "Type": "gp3",
+        "State": "in-use",
+        "Device": "/dev/xvda",
+        "DeleteOnTermination": true
+    }
+]
