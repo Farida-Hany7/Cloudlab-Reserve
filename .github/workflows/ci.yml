@@ -1,0 +1,50 @@
+name: CloudLab Reserve CI
+
+on:
+  push:
+    branches: [main, Bonus-CI]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate automation scripts
+        run: |
+          bash -n scripts/aws_inventory.sh scripts/t8_recovery.sh
+          python3 -m unittest discover -s tests -p test_sara_automation.py -v
+
+      - name: Build and start test stack
+        run: |
+          sudo mkdir -p /mnt/ebs-data/pgdata
+          docker compose up -d --build --wait --wait-timeout 180
+
+      - name: Test application and database
+        env:
+          BASE_URL: http://localhost
+          RUN_S3: "0"
+        run: |
+          curl --fail --retry 10 --retry-connrefused http://localhost/api/health
+          bash tests/smoke_test.sh
+
+      - name: Collect logs
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail 80
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down
