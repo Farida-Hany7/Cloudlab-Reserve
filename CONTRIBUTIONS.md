@@ -9,3 +9,5 @@
 | 2026-12-18 | Abdelrahman Ahmed (BeDo775) | .dockerignore | [a73a498](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/a73a498) |
 | 2026-12-18 | Abdelrahman Ahmed (BeDo775) | .env.example update | [c8b847a](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/c8b847a) |
 | 2026-12-18 | Abdelrahman Ahmed (BeDo775) | Architecture diagram and frozen API contracts | [0e1435c](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/0e1435c) |
+| 2026-12-19 | Abdullrahman Alkady | Live EC2/Docker deployment, IMDSv2 hop-limit fix, S3 manual upload bugfix (`equipment.js`), EBS bind mount & snapshot, and T6–T8 verification | [94ec5e5](https://github.com/Farida-Hany7/Cloudlab-Reserve/commit/94ec5e5) |
+| 2026-12-19 | Abdullrahman Alkady | Technical report (`docs/report/FINAL_REPORT.md`) and cloud verification screenshots (`docs/evidence/figures/`) | `docs/report/FINAL_REPORT.md` |
