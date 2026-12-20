@@ -4,6 +4,7 @@ import CatalogPage from './pages/CatalogPage.jsx';
 import ReservationsPage from './pages/ReservationsPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import AuditLogsPage from './pages/AuditLogsPage.jsx';
+import AgentPage from './pages/AgentPage.jsx';
 
 export const ROLES = {
   user: { label: 'Student / Faculty', icon: GraduationCap },
@@ -26,6 +27,7 @@ export function useToast() {
 const TABS = [
   { id: 'catalog', label: 'Equipment Catalog' },
   { id: 'reservations', label: 'My Reservations' },
+  { id: 'agent', label: 'AI Assistant' },
   { id: 'admin', label: 'Lab Engineer Dashboard', engineerOnly: true },
   { id: 'audit', label: 'Audit Logs', engineerOnly: true },
 ];
@@ -112,6 +114,7 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-4 py-6">
         {tab === 'catalog' && <CatalogPage role={role} pushToast={pushToast} />}
         {tab === 'reservations' && <ReservationsPage role={role} pushToast={pushToast} />}
+        {tab === 'agent' && <AgentPage role={role} pushToast={pushToast} />}
         {tab === 'admin' && role === 'engineer' && <AdminPage role={role} pushToast={pushToast} />}
         {tab === 'audit' && role === 'engineer' && <AuditLogsPage role={role} />}
       </main>
