@@ -12,6 +12,7 @@ app.use(require('./routes/health'));
 app.use(require('./routes/equipment'));
 app.use(require('./routes/reservations'));
 app.use(require('./routes/auditLogs'));
+app.use(require('./routes/agent'));
 
 app.use((err, req, res, next) => {
   console.error(err.stack);
