@@ -1,74 +1,149 @@
-# CloudLab Reserve — AI Agent & MCP bonus
+# CloudLab Reserve — AI Agent & MCP Integration
+**Course:** Cloud Computing (CSE363) — Bonus
 
-This is an isolated bonus deployment of the team's existing CloudLab Reserve booking API and database schema. The original AWS deployment is unchanged. The demo has its own PostgreSQL database, populated by the original API's synthetic seed records. The MCP server calls the existing API on a private loopback address rather than querying PostgreSQL itself. Do not point it at the team's production database. S3 manuals are disabled on this replica because the S3 role belongs to the original AWS deployment; the bonus tools operate on equipment and reservations.
+## Project overview
+
+We extended CloudLab Reserve with an AI assistant and an MCP server for lab equipment reservations. The assistant discovers available tools from the MCP server at runtime, checks equipment availability, creates reservations and displays the user's bookings.
+
+We deployed the bonus on Railway using Docker, with a separate Neon PostgreSQL database and the original CloudLab backend and database schema. The demonstration uses synthetic lab data and does not modify the team's original AWS deployment. S3 manuals remain part of the original AWS application and are outside this isolated bonus demo.
+
+- Application: https://cloudlab-reserve-production.up.railway.app/
+- MCP server: https://cloudlab-reserve-production.up.railway.app/mcp
+- Health check: https://cloudlab-reserve-production.up.railway.app/api/health
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[Browser / CloudLab AI Assistant] -->|HTTPS bearer| R[Render HTTPS reverse proxy]
-    C[Claude connector] -->|HTTPS bearer| R
-    X[Codex client] -->|HTTPS bearer| R
-    R --> G[Node gateway: auth and input checks]
-    G --> L[Agent with runtime MCP discovery]
-    L -->|tool schemas and results| M[LLM API]
-    L -->|MCP tool calls| G
-    G -->|loopback application REST API| B[Original CloudLab backend]
-    B -->|private DB connection| P[Render PostgreSQL demo database]
+    W[Web app] -->|HTTPS 443| R[Railway HTTPS edge]
+    C[Claude connector] -->|HTTPS 443| R
+    X[Codex client] -->|HTTPS 443| R
+    subgraph D[Railway Docker service]
+      G[MCP gateway: bearer auth and validation]
+      A[AI agent: tool discovery and calls]
+      B[CloudLab REST API: internal port 5000]
+      G --> A
+      A -->|MCP tools/list and tools/call| G
+      G -->|Internal REST API| B
+    end
+    R --> G
+    A -->|LLM tool calling| L[Groq GPT-OSS 120B]
+    B -->|TLS| P[Neon PostgreSQL]
 ```
 
-Render terminates TLS at its public endpoint; the backend process listens on the container's internal port 5000, not its public service port. The gateway only exposes the assistant UI, health, filtered catalog/own bookings and authenticated MCP endpoint.
+Railway provides the public HTTPS endpoint. The MCP gateway listens on port 10000 inside the service, and the backend API runs on internal port 5000. The MCP tools call the application API rather than querying the database directly. Neon uses an authenticated TLS connection.
 
-## Render setup
+## MCP tools
 
-1. Add the entire `bonus-mcp/` directory to your **own fork** of CloudLab-Reserve, ideally the `Bonus-MCP` branch. Do not merge into the upstream AWS project's main branch until the team approves.
-2. Create a **Free PostgreSQL** database in the same region as your service, e.g. Frankfurt. Use a new, isolated database, not the original AWS data. Copy its **Internal Database URL** to your Render Web Service secret named `DATABASE_URL`.
-3. Web Service: name `cloudlab-bonus-mcp`, branch `Bonus-MCP`, language Docker, Frankfurt, Free compute, Root Directory blank, Dockerfile Path `./bonus-mcp/Dockerfile`. Build context must be the repository root.
-4. Set these Environment Variables in Render (not GitHub). Use the Generate button to create long, distinct tokens:
-   * `DATABASE_URL` — internal URL from the Render database.
-   * `MCP_TOKEN` — a random secret of 32+ characters; demo student A (can book).
-   * `MCP_READ_TOKEN` — a different random secret of 32+ characters; demo student B (read-only).
-   * `GROQ_API_KEY` — your own valid Groq API key, do not share it or commit it.
-   * `GROQ_MODEL` — `llama-3.3-70b-versatile` (change only to a supported tool-calling model if necessary).
-5. Deploy, wait for logs to show the original backend and gateway are listening, then visit the service's assigned HTTPS URL. Health check: `/api/health`. MCP endpoint: `/mcp`. Set health check path to `/api/health` if desired.
-6. Open the browser UI and enter your demo access token. Choose a future time and explicitly request a booking. The agent discovers the tool schemas using the MCP SDK, passes them to the model, executes returned tool calls through MCP, and continues up to 8 rounds.
+| Tool | Description | Input schema | Access |
+|---|---|---|---|
+| `search_equipment` | Search equipment by name or category. | `query`: string, 1–120 characters | Read |
+| `check_availability` | Check equipment status and reservation conflicts. | `equipment_id`: positive integer; `start_time`, `end_time`: ISO 8601 strings with timezone | Read |
+| `reserve_equipment` | Create a pending booking for the authenticated user. | `equipment_id`: positive integer; `start_time`, `end_time`: ISO 8601 strings with timezone | Write |
+| `my_reservations` | List the authenticated user's own reservations. | No parameters | Read |
 
-## Tools
+The AI agent uses the MCP SDK to retrieve tool schemas at runtime, passes them to the model, executes the requested calls and returns their results to the model until the task is complete.
 
-| Name | Inputs | Access |
-|---|---|---|
-| search_equipment | query (string 1–120 chars) | read |
-| check_availability | equipment_id (positive integer), start_time/end_time (ISO 8601 with timezone) | read, returns only availability |
-| reserve_equipment | equipment_id, start_time, end_time | write; uses authenticated identity, pending approval |
-| my_reservations | none | read; only own reservations |
+## Authentication and validation
 
-The authenticated caller is never taken from model arguments. Missing/invalid token returns HTTP 401; a read-only token cannot book. Server validates dates and identifiers and reuses the backend's equipment status/conflict checks. Tool traces are returned to the browser and tool name/caller/status logged without secrets. Only synthetic demo data should be used. This is demo token authentication, not a production user-registration system.
+- MCP requests require the `Authorization: Bearer <token>` header. Missing or incorrect tokens are rejected with HTTP 401.
+- `MCP_TOKEN` maps to a demo student with booking access. `MCP_READ_TOKEN` maps to a different read-only student. The identity is determined on the server.
+- Reservation results are scoped to the authenticated user. Availability checks do not expose other users' reservation details.
+- The server checks input types, IDs, string length, future dates, valid time intervals and a maximum booking duration of 24 hours. The existing API also checks booking conflicts and equipment status.
+- Tool name, caller and result status are logged without exposing secrets. Tool outputs are treated as data, not instructions.
+- All credentials are stored in environment variables; example variable names are provided in `.env.example`.
+
+## Setup and deployment
+
+**Requirements:** Git, Docker, Node.js 22/npm for local tests, a PostgreSQL database and a Groq API key.
+
+| Environment variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Neon PostgreSQL connection string |
+| `PGSSLMODE` | `require` |
+| `MCP_TOKEN` | Random secret, at least 32 characters |
+| `MCP_READ_TOKEN` | Separate random secret for read-only access |
+| `GROQ_API_KEY` | Groq API key |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` |
+| `PORT` | `10000` |
+| `RAILWAY_DOCKERFILE_PATH` | `bonus-mcp/Dockerfile` |
+
+Generate different random tokens locally, for example using:
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+Store secrets privately and never commit actual values.
+
+### Local run
+
+Create a private `bonus-mcp/.env` from `.env.example` and fill in the required secrets. Run from the repository root:
+
+```sh
+docker build -f bonus-mcp/Dockerfile -t cloudlab-mcp-demo .
+docker run --rm --env-file bonus-mcp/.env -p 127.0.0.1:10000:10000 cloudlab-mcp-demo
+```
+
+Open http://localhost:10000/.
+
+### Cloud deployment
+
+1. Connect the CloudLab Reserve fork and select the `Bonus-MCP` branch in Railway.
+2. Use the repository root as build context and `bonus-mcp/Dockerfile` as Dockerfile path.
+3. Create the Neon PostgreSQL database and set the environment variables in Railway.
+4. Deploy the service, set the health check to `/api/health`, and generate an HTTPS domain targeting port 10000.
+5. Open the application, enter the assigned demo token and use the AI assistant.
 
 ## External clients
 
-Use the actual deployed URL, e.g. `https://YOUR-SERVICE.onrender.com/mcp`, never a placeholder in your demo.
+### Claude
 
-Claude: Add a custom connector in Settings > Connectors, specify the HTTPS URL and fixed Authorization header `Bearer YOUR_TOKEN` (use the instructor's guide; if your client does not offer fixed header auth, ask the instructor about an approved alternative). Enable the connector and ask it to search the catalog.
+Add a custom connector named **CloudLab**, using the public MCP URL. Choose API key authentication with Authorization: Bearer and enter the assigned token. Enable the connector in a conversation and ask Claude to show reservations.
 
-Codex: export the token locally without sharing it. In Windows PowerShell, set the secret in the current process privately:
-```powershell
-$env:CLOUDLAB_MCP_TOKEN = Read-Host "Enter assigned token" -MaskInput
-```
-Use the local Codex TOML configuration:
+### Codex
+
+The same endpoint is configured in Codex:
+
 ```toml
-[mcp_servers.cloudlab_reserve]
-url = "https://YOUR-SERVICE.onrender.com/mcp"
+[mcp_servers.cloudlab]
+url = "https://cloudlab-reserve-production.up.railway.app/mcp"
 bearer_token_env_var = "CLOUDLAB_MCP_TOKEN"
 ```
-Start Codex from that same terminal; run `/mcp` and ask it to search the actual catalog. Do not paste the token into chat or record the token in the video.
 
-## Test / demo evidence
+Set the environment variable privately and run `codex mcp list` to verify the configuration. After signing in, `/mcp` showed CloudLab connected with four tools. We asked Codex to show our reservations, and it returned the two pending reservations from the same application database.
 
-Run `npm ci && npm test` in this directory. The automated test uses a fixture HTTP API, not a real database; it verifies MCP protocol, invalid token rejection, runtime tool discovery, validated requests and caller isolation. For full credit, deploy and repeat an integration test against the actual application database and record the evidence below:
-- Agent: "Find the digital oscilloscope, check availability tomorrow 10–11 Cairo time, and reserve it." Show the actual search/check/reserve calls and the pending reservation in My Reservations.
-- Claude: search for an equipment item through its connector.
-- Codex: show server connected, and call a read tool.
-- Invalid token: PowerShell `curl.exe -i -X POST https://YOUR-SERVICE.onrender.com/mcp -H "Content-Type: application/json" -d "{}"` returns 401.
-- Optional: use the read-only token to demonstrate a rejected booking.
-- Record a short video with tokens hidden and diagrams updated to actual deployed names.
-Render Free services sleep after inactivity; wake the service before the demonstration. A working live LLM key and Claude/Codex accounts are prerequisites. A local mocked test does not establish deployment or external client compatibility. No paid resources should be enabled without approval.
+## Testing and results
+
+| Test | Result |
+|---|---|
+| Railway Docker deployment and health check | Passed — Online |
+| Authenticated equipment catalog | Passed — 6 items returned |
+| Multi-step AI booking | Passed — 4 tool calls and reservation #3 created |
+| Claude MCP connector | Passed — retrieved reservation #3 |
+| Missing token | Passed — HTTP 401 Unauthorized |
+| Read-only access and caller isolation | Implemented and locally fixture-tested; live evidence not included |
+| Codex MCP | Passed — connected with 4 tools and retrieved reservations #3 and #4 |
+
+Booking #3 was for the Logic Analyzer, 21 December 2026, 14:00–15:00 Cairo time (12:00–13:00 UTC). Booking #4 was for the FPGA Development Board, 22 December 2026, 14:00–15:00 Cairo time. Both were returned by Codex with status **Pending Approval**. Claude and Codex displayed the equivalent time in Riyadh (15:00–16:00).
+
+### Demo and evidence
+
+- [Demo video (MP4, 1 minute 26 seconds)](evidence/CloudLab_MCP_Demo.mp4) — shows the in-app booking, Claude, HTTP 401 rejection and Codex.
+
+- [Authenticated application and equipment catalog](evidence/01-connected-catalog.webp)
+- [Claude using the MCP connector](evidence/02-claude-live-call.webp)
+- [Codex MCP configuration](evidence/03-codex-configuration.webp)
+- [Codex live MCP connection and reservation results](evidence/05-codex-live-call.md)
+- [HTTP 401 authentication test](evidence/06-authentication-test.md)
+- [Codex live result screenshot](evidence/07-codex-live-result.png)
+- [HTTP 401 screenshot](evidence/08-http-401.png)
+- [AI agent tool-call results](evidence/04-agent-tool-trace.md)
+
+The automated MCP fixture tests can be run from `bonus-mcp` using `npm ci` followed by `npm test`. The tests use a fixture backend; the reservation, Claude and Codex results above were obtained from the deployed application.
+
+## Troubleshooting
+
+- HTTP 401: verify the assigned MCP token, not the Groq key.
+- LLM HTTP 404: check the configured model; the deployed version uses GPT-OSS 120B.
+- Deployment failure: check the selected branch and Dockerfile path.
+- Database connection error: verify the connection string and TLS settings.
+- The Railway trial has limited usage; verify the service is online before the demonstration.
