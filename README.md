@@ -16,7 +16,48 @@ and LabInstanceProfile (LabRole) for IAM access without hard-coded credentials.
 
 Caddy terminates HTTPS on port `443`, proxying `/mcp*` to the internal `mcp-server:3001` container and all other traffic to the `frontend:80` container.
 
-![Architecture](docs/architecture/architecture.png)
+```mermaid
+flowchart TB
+    subgraph External["External Users & Clients"]
+        Browser["User Browser"]
+        Claude["Claude (Custom Connector)"]
+        Codex["Codex CLI"]
+    end
+
+    subgraph AWS["AWS Cloud (Custom VPC 10.0.0.0/16)"]
+        subgraph EC2["EC2 Instance (t3.micro) - Docker Compose"]
+            Caddy["Caddy Reverse Proxy\nPorts 80 / 443 (HTTPS)"]
+
+            subgraph DockerNet["Internal Docker Network (cloudlab-net)"]
+                FE["frontend (Nginx + React)\nPort 80"]
+                BE["backend (Node.js/Express)\nPort 5000 + AI Agent"]
+                MCP["mcp-server\nPort 3001 (/mcp)"]
+                DB[("db (PostgreSQL 16)\nPort 5432")]
+            end
+        end
+
+        EBS[("EBS Volume\n20 GB gp3")]
+        S3[("Private S3 Bucket\nManuals")]
+        IAM["IAM LabInstanceProfile\n(LabRole)"]
+    end
+
+    Gemini["Gemini API\n(Tool-Calling Loop)"]
+
+    Browser -->|"HTTPS :443"| Caddy
+    Claude -->|"HTTPS :443 /mcp\nBearer Token"| Caddy
+    Codex -->|"HTTPS :443 /mcp\nBearer Token"| Caddy
+
+    Caddy -->|"/"| FE
+    Caddy -->|"/mcp*"| MCP
+    FE -->|"/api/*"| BE
+    BE -->|"MCP Client\n(Internal)"| MCP
+    BE -->|"Tool Calling"| Gemini
+    MCP -->|"REST API"| BE
+    BE --> DB
+    DB --- EBS
+    BE -->|"Presigned URLs"| S3
+    EC2 -.-> IAM
+```
 
 ## Team
 | Name | ID | Role |
@@ -65,3 +106,54 @@ Caddy terminates HTTPS on port `443`, proxying `/mcp*` to the internal `mcp-serv
 5. Run:
    ```bash
    docker compose up -d --build
+   ```
+
+### Local Development
+1. Copy `.env.example` to `.env` and fill in your values.
+2. Create a local-only `docker-compose.override.yml`:
+   ```yaml
+   services:
+     db:
+       volumes:
+         - pgdata:/var/lib/postgresql/data
+     mcp-server:
+       ports:
+         - "3001:3001"
+     frontend:
+       ports:
+         - "8080:80"
+   volumes:
+     pgdata:
+   ```
+3. Run:
+   ```bash
+   docker compose up -d --build db backend mcp-server frontend
+   ```
+4. Open `http://localhost:8080` and select the **AI Assistant** tab.
+
+## Connecting External MCP Clients
+
+### Claude (Custom Connector)
+- Server URL: `https://your-domain.example/mcp`
+- Header: `Authorization: Bearer <your-token>`
+
+### Codex
+Set your token as an environment variable and configure `~/.codex/config.toml`:
+```toml
+[mcp_servers.cloudlab]
+url = "[https://your-domain.example/mcp](https://your-domain.example/mcp)"
+bearer_token_env_var = "CLOUDLAB_MCP_TOKEN"
+```
+Then run `/mcp` inside Codex to verify tool discovery.
+
+## Testing
+
+### Core Tests
+See `tests/TEST_PLAN.md` (T1-T8) and `docs/evidence/`.
+
+### MCP Auth Test (Must Return 401)
+Verify unauthorized requests are rejected:
+```bash
+curl -i -X POST [https://your-domain.example/mcp](https://your-domain.example/mcp) -H "Content-Type: application/json" -d "{}"
+```
+Local equivalent:
