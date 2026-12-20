@@ -1,0 +1,8 @@
+your-domain.example {
+    handle /mcp* {
+        reverse_proxy mcp-server:3001
+    }
+    handle {
+        reverse_proxy frontend:80
+    }
+}

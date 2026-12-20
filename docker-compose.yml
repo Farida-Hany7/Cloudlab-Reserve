@@ -31,6 +31,10 @@ services:
       AWS_REGION: ${AWS_REGION:-us-east-1}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-cloudlab-reserve-manuals-036136800740}
       PRESIGNED_URL_EXPIRY: ${PRESIGNED_URL_EXPIRY:-300}
+      MCP_SERVER_URL: ${MCP_SERVER_URL:-http://mcp-server:3001/mcp}
+      MCP_AGENT_TOKEN: ${MCP_AGENT_TOKEN}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
     depends_on:
       db:
         condition: service_healthy
@@ -43,18 +47,57 @@ services:
       retries: 10
       start_period: 15s
 
+  mcp-server:
+    build: ./app/mcp-server
+    container_name: cloudlab-mcp-server
+    restart: unless-stopped
+    environment:
+      MCP_PORT: ${MCP_PORT:-3001}
+      BACKEND_API_URL: ${BACKEND_API_URL:-http://backend:5000}
+      MCP_TOKENS_JSON: ${MCP_TOKENS_JSON}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - cloudlab-net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   frontend:
     build: ./app/frontend
     container_name: cloudlab-frontend
     restart: unless-stopped
-    ports:
-      - "80:80"
     depends_on:
       backend:
         condition: service_healthy
     networks:
       - cloudlab-net
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: cloudlab-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - mcp-server
+    networks:
+      - cloudlab-net
+
 networks:
   cloudlab-net:
     driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:
